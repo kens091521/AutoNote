@@ -1,0 +1,1 @@
+docker compose build && docker compose up -d ollama && docker compose run --rm cli

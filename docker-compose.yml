@@ -1,0 +1,56 @@
+version: "3.9"
+
+services:
+  ollama:
+    build: ./ollama
+    container_name: ollama
+    ports:
+      - "11435:11434"
+    runtime: nvidia
+    networks:
+      - ollama_net
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11434/api/version"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+  model-init:
+    image: curlimages/curl:latest
+    depends_on:
+      ollama:
+        condition: service_healthy
+    networks:
+      - ollama_net
+    command: ["curl", "-X", "POST", "http://ollama:11434/api/pull", "-d", "{\"name\": \"llama3.1:8b\"}"]
+
+
+  cli:
+    build: ./app
+    container_name: rag_cli
+    depends_on:
+      ollama:
+        condition: service_healthy 
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+    working_dir: /app
+    volumes:
+      - ./app:/app
+    stdin_open: true
+    tty: true
+    networks:
+      - ollama_net
+    command: ["python", "cli_chat.py"]
+    extra_hosts:
+      - host.docker.internal:host-gateway
+
+volumes:
+  ollama_data:
+
+networks:
+  ollama_net:
+    driver: bridge
